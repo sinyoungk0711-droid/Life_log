@@ -1,0 +1,278 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email == 'sinyoung.k0711@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidMood(mood) {
+      return mood in ['CALM', 'GRATEFUL', 'EXCITED', 'TIRED', 'INSPIRED', 'REFLECTIVE'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('dailyPromptCache' in data) || (data.dailyPromptCache is string && data.dailyPromptCache.size() <= 500)) &&
+             (!('dailyPromptDate' in data) || (data.dailyPromptDate is string && data.dailyPromptDate.size() <= 20)) &&
+             (!('activeDraftTitle' in data) || (data.activeDraftTitle is string && data.activeDraftTitle.size() <= 120)) &&
+             (!('activeDraftContent' in data) || (data.activeDraftContent is string && data.activeDraftContent.size() <= 10000)) &&
+             (!('activeDraftMood' in data) || (data.activeDraftMood is string && isValidMood(data.activeDraftMood))) &&
+             (!('activeDraftTags' in data) || isValidStringList(data.activeDraftTags, 10, 40)) &&
+             (!('activeDraftPrompt' in data) || (data.activeDraftPrompt is string && data.activeDraftPrompt.size() <= 300)) &&
+             (!('activeDraftSourceMode' in data) || (data.activeDraftSourceMode is string && data.activeDraftSourceMode in ['MOBILE', 'PC'])) &&
+             (!('lastViewedPostId' in data) || (data.lastViewedPostId is string && data.lastViewedPostId.size() <= 128)) &&
+             (!('lastSyncedDeviceLabel' in data) || (data.lastSyncedDeviceLabel is string && data.lastSyncedDeviceLabel.size() <= 60)) &&
+             (!('lastSyncAt' in data) || isValidTimestamp(data.lastSyncAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlogPost(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+             data.mood is string && isValidMood(data.mood) &&
+             isValidStringList(data.tags, 10, 40) &&
+             (!('coverImageBase64' in data) || (data.coverImageBase64 is string && data.coverImageBase64.size() <= 250000)) &&
+             (!('promptUsed' in data) || (data.promptUsed is string && data.promptUsed.size() <= 300)) &&
+             (!('aiEmpathyComment' in data) || (data.aiEmpathyComment is string && data.aiEmpathyComment.size() <= 1500)) &&
+             (!('aiReflectionQuestion' in data) || (data.aiReflectionQuestion is string && data.aiReflectionQuestion.size() <= 500)) &&
+             (!('aiSummaryLine' in data) || (data.aiSummaryLine is string && data.aiSummaryLine.size() <= 300)) &&
+             (!('aiKeywords' in data) || isValidStringList(data.aiKeywords, 8, 40)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeeklyReport(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 60 &&
+             data.periodSummary is string && data.periodSummary.size() >= 1 && data.periodSummary.size() <= 3000 &&
+             data.dominantMood is string && data.dominantMood.size() >= 1 && data.dominantMood.size() <= 40 &&
+             isValidStringList(data.topKeywords, 10, 40) &&
+             isValidStringList(data.highlights, 8, 200) &&
+             data.nextWeekPrompt is string && data.nextWeekPrompt.size() >= 1 && data.nextWeekPrompt.size() <= 500 &&
+             data.postCount is int && data.postCount >= 0 && data.postCount <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAgentMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role is string && (data.role == 'user' || data.role == 'assistant') &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 5000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidEditorialConfig(data) {
+      return data.noticeActive is bool &&
+             data.noticeTitle is string && data.noticeTitle.size() <= 80 &&
+             data.noticeBody is string && data.noticeBody.size() <= 300 &&
+             isValidStringList(data.defaultPromptPool, 12, 200) &&
+             data.agentPersonaNote is string && data.agentPersonaNote.size() <= 400 &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data, adminUid) {
+      return data.uid is string && data.uid == adminUid &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.note is string && data.note.size() <= 120 &&
+             data.addedBy is string && data.addedBy == request.auth.uid &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /appConfig/editorial {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       incoming().keys().hasAll([
+                         'noticeActive', 'noticeTitle', 'noticeBody',
+                         'defaultPromptPool', 'agentPersonaNote', 'updatedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'noticeActive', 'noticeTitle', 'noticeBody',
+                         'defaultPromptPool', 'agentPersonaNote', 'updatedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEditorialConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidEditorialConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'noticeActive', 'noticeTitle', 'noticeBody',
+                         'defaultPromptPool', 'agentPersonaNote', 'updatedBy', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if (isOwner(adminUid) || isAdmin()) && isValidId(adminUid);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().keys().hasAll(['uid', 'email', 'note', 'addedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'note', 'addedBy', 'createdAt']) &&
+                       isValidAdminMember(incoming(), adminUid);
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'dailyPromptCache', 'dailyPromptDate',
+                         'activeDraftTitle', 'activeDraftContent', 'activeDraftMood', 'activeDraftTags',
+                         'activeDraftPrompt', 'activeDraftSourceMode', 'lastViewedPostId',
+                         'lastSyncedDeviceLabel', 'lastSyncAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'dailyPromptCache', 'dailyPromptDate',
+                         'activeDraftTitle', 'activeDraftContent', 'activeDraftMood', 'activeDraftTags',
+                         'activeDraftPrompt', 'activeDraftSourceMode', 'lastViewedPostId',
+                         'lastSyncedDeviceLabel', 'lastSyncAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(postId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'mood', 'tags', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'content', 'mood', 'tags',
+                           'coverImageBase64', 'promptUsed',
+                           'aiEmpathyComment', 'aiReflectionQuestion', 'aiSummaryLine', 'aiKeywords',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBlogPost(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(postId) &&
+                         isValidBlogPost(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'content', 'mood', 'tags', 'coverImageBase64', 'promptUsed', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'aiEmpathyComment', 'aiReflectionQuestion', 'aiSummaryLine', 'aiKeywords', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+      }
+
+      match /weeklyReports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'weekLabel', 'periodSummary', 'dominantMood',
+                           'topKeywords', 'highlights', 'nextWeekPrompt', 'postCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'weekLabel', 'periodSummary', 'dominantMood',
+                           'topKeywords', 'highlights', 'nextWeekPrompt', 'postCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWeeklyReport(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(reportId) &&
+                         isValidWeeklyReport(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'weekLabel', 'periodSummary', 'dominantMood',
+                           'topKeywords', 'highlights', 'nextWeekPrompt', 'postCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(reportId);
+      }
+
+      match /agentMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'text', 'createdAt']) &&
+                         isValidAgentMessage(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

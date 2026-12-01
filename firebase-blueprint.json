@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and cached daily writing prompt",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "email": { "type": "string", "description": "User email (private)" },
+        "dailyPromptCache": { "type": "string", "description": "Cached AI daily prompt text" },
+        "dailyPromptDate": { "type": "string", "description": "YYYY-MM-DD date of cached prompt" },
+        "activeDraftTitle": { "type": "string", "description": "Cloud-synced active draft title for mobile-PC handoff" },
+        "activeDraftContent": { "type": "string", "description": "Cloud-synced active draft body for mobile-PC handoff" },
+        "activeDraftMood": { "type": "string", "description": "Cloud-synced active draft mood enum name" },
+        "activeDraftTags": { "type": "array", "description": "Cloud-synced active draft tags" },
+        "activeDraftPrompt": { "type": "string", "description": "Cloud-synced prompt associated with draft" },
+        "activeDraftSourceMode": { "type": "string", "enum": ["MOBILE", "PC"], "description": "Device mode where draft was last edited" },
+        "lastViewedPostId": { "type": "string", "description": "Last viewed post ID for mobile-PC continuity" },
+        "lastSyncedDeviceLabel": { "type": "string", "description": "Human-readable label of last active mode" },
+        "lastSyncAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last cross-mode sync" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "User's personal life blog entry with optional cover image and AI feedback",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "title": { "type": "string", "description": "Blog post headline (1-120 chars)" },
+        "content": { "type": "string", "description": "Blog post body (1-10000 chars)" },
+        "mood": {
+          "type": "string",
+          "enum": ["CALM", "GRATEFUL", "EXCITED", "TIRED", "INSPIRED", "REFLECTIVE"],
+          "description": "Emotional mood tag"
+        },
+        "tags": { "type": "array", "description": "Up to 10 hashtags" },
+        "coverImageBase64": { "type": "string", "description": "Optional compressed JPEG base64 cover image" },
+        "promptUsed": { "type": "string", "description": "Optional daily prompt text used" },
+        "aiEmpathyComment": { "type": "string", "description": "AI personalized empathy feedback" },
+        "aiReflectionQuestion": { "type": "string", "description": "AI reflection follow-up question" },
+        "aiSummaryLine": { "type": "string", "description": "AI one-line magazine summary" },
+        "aiKeywords": { "type": "array", "description": "AI extracted keywords (up to 8)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "title", "content", "mood", "tags", "createdAt", "updatedAt"]
+    },
+    "WeeklyReport": {
+      "title": "WeeklyReport",
+      "description": "AI-generated weekly life blog summary and reflection report",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "weekLabel": { "type": "string", "description": "Human-readable week label" },
+        "periodSummary": { "type": "string", "description": "Narrative weekly reflection summary" },
+        "dominantMood": { "type": "string", "description": "Dominant emotional tone of the week" },
+        "topKeywords": { "type": "array", "description": "Top recurring keywords" },
+        "highlights": { "type": "array", "description": "Key weekly highlights" },
+        "nextWeekPrompt": { "type": "string", "description": "Recommended prompt for next week" },
+        "postCount": { "type": "integer", "description": "Number of posts analyzed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "weekLabel", "periodSummary", "dominantMood", "topKeywords", "highlights", "nextWeekPrompt", "postCount", "createdAt", "updatedAt"]
+    },
+    "AgentMessage": {
+      "title": "AgentMessage",
+      "description": "Conversation turn with the AI blog management assistant",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "role": { "type": "string", "enum": ["user", "assistant"], "description": "Message sender role" },
+        "text": { "type": "string", "description": "Message text (1-5000 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "EditorialConfig": {
+      "title": "EditorialConfig",
+      "description": "Admin-managed app notice banner, curated daily prompts, and AI assistant editorial guidelines",
+      "type": "object",
+      "properties": {
+        "noticeActive": { "type": "boolean", "description": "Whether the top editorial notice banner is active" },
+        "noticeTitle": { "type": "string", "description": "Notice headline (0-80 chars)" },
+        "noticeBody": { "type": "string", "description": "Notice body text (0-300 chars)" },
+        "defaultPromptPool": { "type": "array", "description": "Up to 12 curated daily writing prompts" },
+        "agentPersonaNote": { "type": "string", "description": "Editorial guideline note appended to AI assistant" },
+        "updatedBy": { "type": "string", "description": "UID of admin who updated config" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["noticeActive", "noticeTitle", "noticeBody", "defaultPromptPool", "agentPersonaNote", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Additional administrator grant record keyed by UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Admin user UID" },
+        "email": { "type": "string", "description": "Admin email label" },
+        "note": { "type": "string", "description": "Role note (0-120 chars)" },
+        "addedBy": { "type": "string", "description": "UID of granting admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["uid", "email", "note", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and daily prompt cache"
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "User's life blog posts"
+    },
+    "/users/{userId}/weeklyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/WeeklyReport" },
+      "description": "AI weekly life reports"
+    },
+    "/users/{userId}/agentMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AgentMessage" },
+      "description": "AI blog assistant conversation history"
+    },
+    "/appConfig/editorial": {
+      "schema": { "$ref": "#/entities/EditorialConfig" },
+      "description": "Global editorial notice and AI prompt/guideline settings managed by admins"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Explicitly granted admin accounts"
+    }
+  }
+}

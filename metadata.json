@@ -1,0 +1,6 @@
+{
+  "name": "라이프로그",
+  "description": "모던한 개인 매거진 스타일의 LIFE 블로그 및 개인화 피드백 AI 비서 앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
